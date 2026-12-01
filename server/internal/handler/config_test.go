@@ -774,3 +774,43 @@ func TestGetConfigDashboardHistory365dFlagCanBeTurnedOff(t *testing.T) {
 		t.Fatalf("dashboard_history_365d: want published false when turned off, got published=%v enabled=%v", published, enabled)
 	}
 }
+
+func TestGetConfigOIDC(t *testing.T) {
+	t.Setenv("FRONTEND_ORIGIN", "https://app.example.test")
+	t.Setenv("GOOGLE_CLIENT_ID", "google-id")
+	t.Setenv("OIDC_ISSUER_URL", "")
+	t.Setenv("OIDC_CLIENT_ID", "")
+	t.Setenv("OIDC_CLIENT_SECRET", "")
+	t.Setenv("OIDC_REDIRECT_URI", "")
+	t.Setenv("OIDC_PROVIDER_NAME", "")
+
+	fetch := func() map[string]any {
+		t.Helper()
+		h := newTestHandler(Config{})
+		if cfg, ok := auth.OIDCConfigFromEnv(); ok {
+			h.oidc = &auth.OIDCProvider{Config: cfg}
+		}
+		r := httptest.NewRequest(http.MethodGet, "/api/config", nil)
+		return testutil.Call(t, h.GetConfig, r).Want(http.StatusOK).Map()
+	}
+
+	disabled := fetch()
+	t.Setenv("OIDC_ISSUER_URL", "https://unreachable.example.test/application/o/app/")
+	t.Setenv("OIDC_CLIENT_ID", "oidc-id")
+	t.Setenv("OIDC_CLIENT_SECRET", "oidc-secret")
+	t.Setenv("OIDC_REDIRECT_URI", "https://other.example.test/auth/callback/oidc")
+	for _, config := range []map[string]any{disabled, fetch()} {
+		if _, exists := config["oidc_provider_name"]; exists || config["google_client_id"] != "google-id" {
+			t.Fatalf("disabled OIDC affected public config: %v", config)
+		}
+	}
+	t.Setenv("OIDC_REDIRECT_URI", "https://app.example.test/auth/callback/oidc")
+	if got := fetch()["oidc_provider_name"]; got != "OIDC" {
+		t.Fatalf("default OIDC name = %v", got)
+	}
+	t.Setenv("OIDC_PROVIDER_NAME", "Example Identity")
+	config := fetch()
+	if config["oidc_provider_name"] != "Example Identity" || len(config) != len(disabled)+1 {
+		t.Fatalf("unexpected OIDC public config: %v", config)
+	}
+}

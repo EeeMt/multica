@@ -6,7 +6,7 @@ description: メール認証コード、Google ログイン、新規登録の範
 import { Callout } from "fumadocs-ui/components/callout";
 import { Step, Steps } from "fumadocs-ui/components/steps";
 
-Multica はデフォルトでメール認証コードによるログインを使い、Google OAuth を追加することもできます。サインアップ制限は新しいアカウントを作成できるかどうかだけを決めます。`ACCESS_ALLOWED_EMAILS` でインスタンス全体のアクセス allowlist を設定しない限り、既存のユーザーはいつでも再ログインできます。
+Multica はデフォルトでメール認証コードによるログインを使い、Google OAuth や OIDC による Web ログインを追加できます。サインアップ制限は新しいアカウントを作成できるかどうかだけを決めます。`ACCESS_ALLOWED_EMAILS` でインスタンス全体のアクセス allowlist を設定しない限り、既存のユーザーはいつでも再ログインできます。
 
 ## メール認証コード
 
@@ -126,6 +126,26 @@ API サービスを再起動します。
 </Steps>
 
 Google Console と `GOOGLE_REDIRECT_URI` のアドレスは、プロトコル、ポート、末尾のスラッシュを含めて完全に一致している必要があります。設定が反映されると、ログインページに Google ログインボタンが表示されます。フロントエンドイメージの再ビルドは不要です。
+
+## OIDC による Web ログイン [#web-oidc]
+
+Docker Compose では、1 つのバックエンドインスタンスで 1 つの OpenID Connect プロバイダーを利用できます。認証試行をメモリに保持するため、バックエンドは 1 インスタンスで実行してください。メール認証コードと Google ログインも設定に応じて利用できます。
+
+[Authentik](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/) で機密クライアント用の OAuth2/OpenID プロバイダーを作成し、Multica アプリケーションに関連付けます。公開 JWKS を持つ非対称署名鍵（例は RS256）を選択します。ディスカバリーに記載されたアプリケーション単位の issuer を末尾のスラッシュまで含めて設定します。公開 `FRONTEND_ORIGIN` に対応する正確な HTTPS コールバックを登録します。ローカルテストではループバック HTTP を利用できます。
+
+初回の関連付けと登録には、確認済みのメールアドレスと真偽値の `email_verified=true` が必要です。Authentik の既定のマッピングは false を返すことがあります。[メールアドレスを検証](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/verify-email-address/)するか、現在のアドレスについて信頼できる検証記録を使用してください。関連付け後にメールアドレスが変更されても、同じ Multica アカウントを使用します。
+
+Compose の `.env` に設定を追加し、デプロイ時と同じ Compose オプションを指定して `docker compose up -d backend` でバックエンドを再作成します。
+
+```dotenv
+OIDC_ISSUER_URL=https://id.example.com/application/o/multica/
+OIDC_CLIENT_ID=your-client-id
+OIDC_CLIENT_SECRET=your-client-secret
+OIDC_REDIRECT_URI=https://multica.example.com/auth/callback/oidc
+OIDC_PROVIDER_NAME=Authentik
+```
+
+ボタンが表示されない場合は、必須の 4 項目とコールバックのオリジンを確認してください。ログインに失敗した場合は、バックエンドからディスカバリー、トークン、JWKS、UserInfo の各 URL にアクセスできるか確認します。issuer とコールバック URL は完全に一致する必要があります。初回ログインが拒否されたら、メールの検証、登録資格または有効な招待、既存の関連付けを確認します。試行が期限切れの場合はログインページからやり直してください。
 
 ## サインアップ制限
 

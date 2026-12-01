@@ -26,8 +26,9 @@ test.describe("Authentication", () => {
       throw new Error("E2E workspace was not created");
     }
 
-    await page.goto(`/${workspace.slug}/issues`, { waitUntil: "domcontentloaded" });
-    await page.waitForURL("**/login", { timeout: 10000, waitUntil: "domcontentloaded" });
+    const target = `/${workspace.slug}/issues?filter=a%2Cb#activity`;
+    await page.goto(target, { waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("next") === target);
     await waitForPageText(page, "Sign in to Multica");
   });
 
@@ -41,6 +42,6 @@ test.describe("Authentication", () => {
 
     await page.waitForURL("**/login", { timeout: 10000, waitUntil: "domcontentloaded" });
     await waitForPageText(page, "Sign in to Multica");
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page).toHaveURL((url) => url.pathname === "/login" && url.search === "");
   });
 });

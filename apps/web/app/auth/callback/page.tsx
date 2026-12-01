@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { sanitizeNextUrl, useAuthStore } from "@multica/core/auth";
+import { useAuthStore } from "@multica/core/auth";
 import { useConfigStore } from "@multica/core/config";
 import { workspaceKeys } from "@multica/core/workspace/queries";
 import { paths, resolvePostAuthDestination } from "@multica/core/paths";
@@ -29,6 +29,7 @@ import { useT } from "@multica/views/i18n";
 import { Loader2 } from "@multica/ui/icons";
 import { CliCallbackError } from "@/features/auth/cli-callback-error";
 import { setLoggedInCookie } from "@/features/auth/auth-cookie";
+import { safeReturnTo } from "@/features/auth/return-to";
 import { callbackErrorFrom, type CallbackError } from "./callback-error";
 
 const authLogger = createLogger("auth.callback");
@@ -119,7 +120,7 @@ function CallbackContent() {
 
     const isDesktop = oauthState.platform === "desktop";
     const desktopNonce = oauthState.desktopNonce;
-    const nextUrl = sanitizeNextUrl(oauthState.next ?? null);
+    const nextUrl = safeReturnTo(oauthState.next ?? null);
     const cliCallback = oauthState.cliCallback ?? null;
     const cliState = oauthState.cliState ?? "";
 

@@ -220,3 +220,36 @@ describe("authStore", () => {
     expect(store.getState().expired).toBe(false);
   });
 });
+
+describe("OIDC cookie login", () => {
+  it("publishes the authenticated user without persisting a bearer token", async () => {
+    const api = makeApi();
+    const storage = makeStorage();
+    const onLogin = vi.fn();
+    const response = { user: fakeUser, next: "/acme/issues?filter=mine#comments" };
+    api.completeOIDC = vi.fn().mockResolvedValue(response);
+    const store = createAuthStore({ api, storage, onLogin, cookieAuth: true });
+    store.setState({ expired: true, status: "unauthenticated", isLoading: true });
+
+    await expect(store.getState().loginWithOIDC("code", "state")).resolves.toEqual(response);
+    expect(api.completeOIDC).toHaveBeenCalledWith("code", "state");
+    expect(onLogin).toHaveBeenCalledOnce();
+    expect(store.getState()).toMatchObject({
+      user: fakeUser, status: "authenticated", isLoading: false, expired: false,
+    });
+    expect(storage.snapshot()).toEqual({});
+    expect(api.setToken).not.toHaveBeenCalled();
+  });
+
+  it("preserves the logged-out state on a failed exchange", async () => {
+    const api = makeApi();
+    api.completeOIDC = vi.fn().mockRejectedValue(new Error("Invalid response"));
+    const onLogin = vi.fn();
+    const store = createAuthStore({ api, storage: makeStorage(), onLogin, cookieAuth: true });
+    store.setState({ status: "unauthenticated", isLoading: false });
+
+    await expect(store.getState().loginWithOIDC("code", "state")).rejects.toThrow("Invalid response");
+    expect(store.getState()).toMatchObject({ user: null, status: "unauthenticated" });
+    expect(onLogin).not.toHaveBeenCalled();
+  });
+});

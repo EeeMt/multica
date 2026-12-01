@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
     onboarded_at: "2026-01-01T00:00:00Z",
   } as { id: string; onboarded_at: string | null } | null,
   isAuthLoading: false,
+  expired: false,
   workspace: null as { id: string; slug: string } | null,
   workspacesBySlug: {} as Record<string, { id: string; slug: string } | null>,
   workspaceError: false,
@@ -22,13 +23,15 @@ vi.mock("next/navigation", () => ({
   usePathname: () => state.pathname,
 }));
 
-vi.mock("@multica/core/auth", () => ({
+vi.mock("@multica/core/auth", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@multica/core/auth")>(),
   useAuthStore: (
     selector: (auth: {
       user: typeof state.user;
       isLoading: boolean;
+      expired: boolean;
     }) => unknown,
-  ) => selector({ user: state.user, isLoading: state.isAuthLoading }),
+  ) => selector({ user: state.user, isLoading: state.isAuthLoading, expired: state.expired }),
 }));
 
 vi.mock("@multica/core/workspace", () => ({
@@ -104,6 +107,8 @@ function renderLayout(slug = "acme") {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  state.expired = false;
+  window.history.replaceState(null, "", "/acme/issues");
   state.user = {
     id: "user-1",
     onboarded_at: "2026-01-01T00:00:00Z",
@@ -213,4 +218,18 @@ describe("WorkspaceLayout workspace singleton", () => {
       expect(call).toEqual(["globex", "ws-globex"]);
     }
   });
+});
+
+it("remembers the protected path, search, and hash on a cold visit", async () => {
+  state.user = null;
+  window.history.replaceState(null, "", "/acme/issues?q=a%2Cb#comments");
+  renderLayout();
+  await waitFor(() => expect(state.replace).toHaveBeenCalledWith("/login?next=%2Facme%2Fissues%3Fq%3Da%252Cb%23comments"));
+});
+
+it("keeps the destination through the required onboarding gate", async () => {
+  state.user = { id: "user-1", onboarded_at: null };
+  window.history.replaceState(null, "", "/acme/issues?q=mine#comments");
+  renderLayout();
+  await waitFor(() => expect(state.replace).toHaveBeenCalledWith("/onboarding?next=%2Facme%2Fissues%3Fq%3Dmine%23comments"));
 });

@@ -397,6 +397,8 @@ import {
   EMPTY_LIST_WEBHOOK_DELIVERIES_RESPONSE,
   EMPTY_WEBHOOK_DELIVERY,
   AppConfigSchema,
+  OIDCStartSchema,
+  OIDCCompleteSchema,
   type AppConfigResponse,
   StoreThemeListSchema,
   EMPTY_STORE_THEME_LIST,
@@ -970,7 +972,7 @@ function subscriberTarget(
 type WorkspaceScope = string | { workspaceId: string };
 
 /** `readOnly` marks a POST that changes nothing on the server. */
-type ApiRequestInit = RequestInit & { readOnly?: boolean };
+type ApiRequestInit = RequestInit & { readOnly?: boolean; sensitiveBody?: boolean };
 
 function workspaceHeader(
   scope?: WorkspaceScope,
@@ -1376,10 +1378,10 @@ export class ApiClient {
       requestId: rid,
       method,
       path,
-      body: typeof init?.body === "string" ? init.body : null,
+      body: !init?.sensitiveBody && typeof init?.body === "string" ? init.body : null,
     });
 
-    const { readOnly: _readOnly, ...requestInit } = init ?? {};
+    const { readOnly: _readOnly, sensitiveBody: _sensitiveBody, ...requestInit } = init ?? {};
     const send = async () => {
       try {
         return await fetch(`${this.baseUrl}${path}`, {
@@ -1479,6 +1481,29 @@ export class ApiClient {
       method: "POST",
       body: JSON.stringify({ code, redirect_uri: redirectUri }),
     });
+  }
+
+  async startOIDC(next?: string): Promise<string> {
+    const path = "/auth/oidc/start";
+    const raw = await this.fetch<unknown>(path, {
+      method: "POST",
+      body: JSON.stringify({ next }),
+    });
+    const response = parseWithFallback<{ authorization_url: string } | null>(raw, OIDCStartSchema, null, { endpoint: `POST ${path}`, redactResponse: true });
+    if (!response) throw new Error("Invalid OIDC authorization response");
+    return response.authorization_url;
+  }
+
+  async completeOIDC(code: string, state: string): Promise<{ user: User; next?: string }> {
+    const path = "/auth/oidc/complete";
+    const raw = await this.fetch<unknown>(path, {
+      method: "POST",
+      sensitiveBody: true,
+      body: JSON.stringify({ code, state }),
+    });
+    const response = parseWithFallback<{ user: User; next?: string } | null>(raw, OIDCCompleteSchema, null, { endpoint: `POST ${path}`, redactResponse: true });
+    if (!response) throw new Error("Invalid OIDC login response");
+    return response;
   }
 
   async logout(): Promise<void> {

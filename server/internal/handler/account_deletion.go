@@ -753,6 +753,9 @@ func (h *Handler) commitAccountDeletion(ctx context.Context, userID pgtype.UUID,
 	if err := qtx.DeleteChatAppBindingsByUser(ctx, userID); err != nil {
 		return out, err
 	}
+	if err := qtx.DeleteOIDCIdentitiesByUser(ctx, userID); err != nil {
+		return out, err
+	}
 	if err := qtx.DeleteVerificationCodesByEmail(ctx, email); err != nil {
 		return out, err
 	}

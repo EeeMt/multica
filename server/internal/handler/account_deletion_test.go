@@ -133,6 +133,9 @@ func TestAccountDeletionEndToEnd(t *testing.T) {
 	dbfx.Insert(t, "personal_access_token", testutil.Cols{
 		"user_id": userID, "name": "deletion test", "token_hash": auth.HashToken(pat), "token_prefix": pat[:12],
 	})
+	dbfx.Exec(t, `INSERT INTO user_oidc_identity (user_id, issuer, subject) VALUES ($1, $2, $3)`,
+		userID, "https://id.example.test", userID)
+	dbfx.Cleanup(t, `DELETE FROM user_oidc_identity WHERE user_id = $1`, userID)
 	session, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"sub": userID, "email": email, "exp": time.Now().Add(time.Hour).Unix(),
 	}).SignedString(auth.JWTSecret())
@@ -229,6 +232,9 @@ func TestAccountDeletionEndToEnd(t *testing.T) {
 	}
 	if n := dbfx.Count(t, `SELECT count(*) FROM personal_access_token WHERE user_id = $1`, userID); n != 0 {
 		t.Fatalf("personal access tokens left = %d", n)
+	}
+	if n := dbfx.Count(t, `SELECT count(*) FROM user_oidc_identity WHERE user_id = $1`, userID); n != 0 {
+		t.Fatalf("OIDC bindings left = %d", n)
 	}
 	if n := dbfx.Count(t, `SELECT count(*) FROM verification_code WHERE email = $1`, email); n != 0 {
 		t.Fatalf("verification codes left = %d", n)

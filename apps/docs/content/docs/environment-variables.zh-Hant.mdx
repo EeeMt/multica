@@ -120,6 +120,18 @@ MULTICA_PUBLIC_URL=https://api.multica.example.com
 | `GOOGLE_CLIENT_SECRET` | 空 | Google OAuth client secret |
 | `GOOGLE_REDIRECT_URI` | `http://localhost:3000/auth/callback` | 必須與 Google Console 中的回撥地址完全一致 |
 
+### 使用 OIDC 登入網頁版
+
+所有設定預設留白。填寫前四項即可啟用 OIDC。[網頁版 OIDC 設定](/auth-setup#web-oidc)
+
+| 變數 | 用途 |
+| --- | --- |
+| `OIDC_ISSUER_URL` | 探索文件宣告的確切 issuer |
+| `OIDC_CLIENT_ID` | 機密用戶端 ID |
+| `OIDC_CLIENT_SECRET` | 僅傳給後端的機密用戶端密鑰 |
+| `OIDC_REDIRECT_URI` | 確切的網頁回呼網址 `<FRONTEND_ORIGIN>/auth/callback/oidc` |
+| `OIDC_PROVIDER_NAME` | 顯示名稱。留白時使用 `OIDC`。 |
+
 ### 註冊範圍
 
 | 變數 | 預設值 | 說明 |
@@ -178,8 +190,8 @@ MULTICA_PUBLIC_URL=https://api.multica.example.com
 | `REDIS_URL` | 空 | 所有 Redis 功能共用的唯一連線地址，包括共享限流、實時事件、頻道 WebSocket 租約和 token cache |
 | `REDIS_CLUSTER_MODE` | `false` | 設為 `true` 後強制使用 Redis Cluster 客戶端，單配置地址也適用；叢集模式只能使用資料庫 0，且要求 `REALTIME_RELAY_MODE=sharded` |
 | `REDIS_DISABLE_CLIENT_NAME` | `false` | 託管 Redis 禁止 `CLIENT SETNAME` 時設為 `true` |
-| `RATE_LIMIT_AUTH` | `5` | 單 IP 每分鐘傳送驗證碼或發起 Google 登入的次數 |
-| `RATE_LIMIT_AUTH_VERIFY` | `20` | 單 IP 每分鐘驗證驗證碼的次數 |
+| `RATE_LIMIT_AUTH` | `5` | 單 IP 每分鐘傳送驗證碼或發起 Google、OIDC 登入的次數 |
+| `RATE_LIMIT_AUTH_VERIFY` | `20` | 單 IP 每分鐘驗證電子郵件驗證碼或完成 OIDC 登入的次數 |
 | `RATE_LIMIT_INVITATION_ACTOR_10M` | `10` | 每位邀請人在 10 分鐘滑動視窗內可建立的工作區邀請數；設為 `0` 可關閉此項限流 |
 | `RATE_LIMIT_INVITATION_WORKSPACE_24H` | `50` | 同一工作區內所有管理員在 24 小時滑動視窗內可建立的邀請總數；設為 `0` 可關閉此項限流 |
 | `RATE_LIMIT_INVITATION_RECIPIENT_24H` | `6` | 同一規範化收件信箱跨工作區在 24 小時滑動視窗內可收到的邀請數；設為 `0` 可關閉此項限流 |

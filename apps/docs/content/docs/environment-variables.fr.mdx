@@ -120,6 +120,18 @@ SMTP est prioritaire sur Resend dès que `SMTP_HOST` n'est pas vide.
 | `GOOGLE_CLIENT_SECRET` | vide | Secret client Google OAuth |
 | `GOOGLE_REDIRECT_URI` | `http://localhost:3000/auth/callback` | Doit correspondre exactement à l'URL de rappel configurée dans la Google Console |
 
+### Connexion Web avec OIDC
+
+Les paramètres sont vides par défaut. Renseignez les quatre premiers pour activer OIDC. [Configuration OIDC](/auth-setup#web-oidc)
+
+| Variable | Rôle |
+| --- | --- |
+| `OIDC_ISSUER_URL` | Émetteur exact fourni par la découverte |
+| `OIDC_CLIENT_ID` | Identifiant du client confidentiel |
+| `OIDC_CLIENT_SECRET` | Secret du client confidentiel, réservé au backend |
+| `OIDC_REDIRECT_URI` | URL de rappel Web exacte `<FRONTEND_ORIGIN>/auth/callback/oidc` |
+| `OIDC_PROVIDER_NAME` | Nom affiché. Par défaut, `OIDC`. |
+
 ### Périmètre des inscriptions
 
 | Variable | Valeur par défaut | Description |
@@ -182,8 +194,8 @@ Utilisez `ATTACHMENT_DOWNLOAD_MODE=proxy` lorsque le point de terminaison — un
 | `REDIS_URL` | vide | L'unique URL de connexion utilisée par toutes les fonctionnalités reposant sur Redis, notamment la limitation de débit partagée, les événements en temps réel, les baux WebSocket des canaux et les caches de jetons |
 | `REDIS_CLUSTER_MODE` | `false` | Force le client Redis Cluster, y compris pour un point de terminaison de configuration unique ; le mode cluster exige la base de données 0 et `REALTIME_RELAY_MODE=sharded` |
 | `REDIS_DISABLE_CLIENT_NAME` | `false` | Définissez `true` lorsqu'un Redis managé bloque `CLIENT SETNAME` |
-| `RATE_LIMIT_AUTH` | `5` | Requêtes par minute et par IP pour envoyer un code de vérification ou lancer la connexion avec Google |
-| `RATE_LIMIT_AUTH_VERIFY` | `20` | Vérifications de code par minute et par IP |
+| `RATE_LIMIT_AUTH` | `5` | Requêtes par minute et par IP pour envoyer un code ou lancer une connexion avec Google ou OIDC |
+| `RATE_LIMIT_AUTH_VERIFY` | `20` | Requêtes par minute et par IP pour vérifier un code ou terminer une connexion OIDC |
 | `RATE_LIMIT_INVITATION_ACTOR_10M` | `10` | Invitations à l'espace de travail que chaque personne qui invite peut créer par fenêtre glissante de 10 minutes ; `0` désactive cette limite |
 | `RATE_LIMIT_INVITATION_WORKSPACE_24H` | `50` | Invitations que l'ensemble des administrateurs peuvent créer par espace de travail et par fenêtre glissante de 24 heures ; `0` désactive cette limite |
 | `RATE_LIMIT_INVITATION_RECIPIENT_24H` | `6` | Invitations qu'une même adresse e-mail destinataire normalisée peut recevoir, tous espaces de travail confondus, par fenêtre glissante de 24 heures ; `0` désactive cette limite |

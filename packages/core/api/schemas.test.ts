@@ -3,6 +3,8 @@ import {
   AgentTaskSchema,
   IssueSchema,
   AppConfigSchema,
+  OIDCCompleteSchema,
+  OIDCStartSchema,
   WecomInstallationSchema,
   ListWecomInstallationsResponseSchema,
   RedeemWecomBindingTokenResponseSchema,
@@ -2664,4 +2666,40 @@ describe("Issue requester compatibility", () => {
     expect(IssueSchema.parse({ ...baseIssue, requester_id: "member" }).requester_id).toBe("member");
     expect(IssueSchema.parse({ ...baseIssue, requester_id: 42 }).requester_id).toBeUndefined();
   });
+});
+
+describe("OIDC API responses", () => {
+  it.each([undefined, null, "", "   ", 10, {}])(
+    "ignores an unavailable OIDC name %j while retaining Google config",
+    (oidc_provider_name) => {
+      const result = AppConfigSchema.parse({ oidc_provider_name, google_client_id: "client" });
+      expect(result.oidc_provider_name).toBeUndefined();
+      expect(result.google_client_id).toBe("client");
+    },
+  );
+
+  it("accepts a configured OIDC name", () => {
+    expect(AppConfigSchema.parse({ oidc_provider_name: "Authentik" }).oidc_provider_name).toBe("Authentik");
+  });
+
+  it.each(["javascript:alert(1)", "//idp.test", "http://idp.test", "https://name:secret@idp.test", "invalid"])(
+    "rejects an unusable authorization URL %s",
+    (authorization_url) => {
+      expect(OIDCStartSchema.safeParse({ authorization_url }).success).toBe(false);
+    },
+  );
+
+  it.each(["https://idp.test/authorize", "http://127.0.0.1:9000/authorize", "http://[::1]:9000/authorize"])(
+    "accepts a valid authorization URL %s",
+    (authorization_url) => {
+      expect(OIDCStartSchema.safeParse({ authorization_url }).success).toBe(true);
+    },
+  );
+
+  it.each([null, {}, { id: "", email: "user@example.com" }, { id: "9fc77f12-5d02-417e-9f22-08862c88219d" }])(
+    "rejects an unusable authenticated user %j",
+    (user) => {
+      expect(OIDCCompleteSchema.safeParse({ user }).success).toBe(false);
+    },
+  );
 });

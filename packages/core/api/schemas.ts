@@ -1059,6 +1059,7 @@ export interface AppConfigResponse {
   /** Whether this deployment explicitly opts in to RFC 1918 IPv4 CLI callbacks
    * (self-host LAN only; off by default so only loopback callbacks are allowed). */
   allow_private_cli_callback?: boolean;
+  oidc_provider_name?: string;
   posthog_key?: string;
   posthog_host?: string;
   analytics_environment?: string;
@@ -1372,6 +1373,7 @@ export const AppConfigSchema = z.object({
   allow_signup: BooleanWithDefaultSchema(true),
   google_client_id: OptionalStringSchema,
   allow_private_cli_callback: BooleanWithDefaultSchema(false).optional(),
+  oidc_provider_name: z.string().trim().min(1).optional().catch(undefined),
   posthog_key: OptionalStringSchema,
   posthog_host: OptionalStringSchema,
   analytics_environment: OptionalStringSchema,
@@ -3316,6 +3318,22 @@ export const UserSchema = z.object({
   created_at: z.string().default(""),
   updated_at: z.string().default(""),
 }).loose();
+
+export const OIDCStartSchema = z.object({
+  authorization_url: z.url().refine((value) => {
+    const url = URL.parse(value);
+    if (!url) return false;
+    return !url.username && !url.password &&
+      (url.protocol === "https:" || url.protocol === "http:" &&
+        (url.hostname === "localhost" || url.hostname === "[::1]" ||
+         /^127(?:\.\d{1,3}){3}$/.test(url.hostname)));
+  }),
+});
+
+export const OIDCCompleteSchema = z.object({
+  user: UserSchema.extend({ id: z.uuid(), email: z.string().trim().min(1) }),
+  next: OptionalStringSchema,
+});
 
 export const EMPTY_USER: User = {
   id: "",

@@ -2,16 +2,14 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { sanitizeNextUrl, useAuthStore } from "@multica/core/auth";
+import { useQueryClient } from "@tanstack/react-query";
+import { useAuthStore } from "@multica/core/auth";
 import { useConfigStore } from "@multica/core/config";
 import {
   workspaceKeys,
   workspaceListOptions,
 } from "@multica/core/workspace/queries";
 import {
-  paths,
-  resolvePostAuthDestination,
   useHasOnboarded,
 } from "@multica/core/paths";
 import { api } from "@multica/core/api";
@@ -28,6 +26,9 @@ import { Loader2 } from "@multica/ui/icons";
 import { CliCallbackError } from "@/features/auth/cli-callback-error";
 import { setLoggedInCookie } from "@/features/auth/auth-cookie";
 import Link from "next/link";
+import { safeReturnTo } from "@/features/auth/return-to";
+import { resolveLoggedInDestination } from "@/features/auth/logged-in-destination";
+import { OIDCSignInButton } from "@/features/auth/oidc-sign-in-button";
 import {
   LoginPage,
   validateCliCallback,
@@ -35,32 +36,6 @@ import {
   type GoogleOAuthStateMetadata,
 } from "@multica/views/auth";
 import { useT } from "@multica/views/i18n";
-
-/**
- * Pick where a logged-in user with no explicit `?next=` should land.
- * Un-onboarded users with pending invitations on their email get routed to
- * the batch /invitations page; everyone else falls through to the standard
- * resolver. A network blip on listMyInvitations is non-fatal — we fall
- * through rather than trap the user on an error screen.
- */
-async function resolveLoggedInDestination(
-  qc: QueryClient,
-  hasOnboarded: boolean,
-  workspaces: Workspace[],
-): Promise<string> {
-  if (!hasOnboarded) {
-    try {
-      const invites = await api.listMyInvitations();
-      if (invites.length > 0) {
-        qc.setQueryData(workspaceKeys.myInvitations(), invites);
-        return paths.invitations();
-      }
-    } catch {
-      // fall through
-    }
-  }
-  return resolvePostAuthDestination(workspaces, hasOnboarded);
-}
 
 function LoginPageContent() {
   const router = useRouter();
@@ -71,6 +46,7 @@ function LoginPageContent() {
     (state) => state.allowPrivateCliCallback,
   );
   const configStatus = useConfigStore((state) => state.configStatus);
+  const oidcProviderName = useConfigStore((state) => state.oidcProviderName);
   const user = useAuthStore((s) => s.user);
   const isLoading = useAuthStore((s) => s.isLoading);
   const searchParams = useSearchParams();
@@ -97,7 +73,7 @@ function LoginPageContent() {
   // "/issues" default — if `next` is absent we decide after login based on
   // the user's workspace list. Sanitize first so a crafted `?next=https://evil`
   // cannot bounce the user off-origin after a successful login.
-  const nextUrl = sanitizeNextUrl(searchParams.get("next"));
+  const nextUrl = safeReturnTo(searchParams.get("next"));
 
   const [desktopToken, setDesktopToken] = useState<string | null>(null);
   const [desktopError, setDesktopError] = useState("");
@@ -287,6 +263,11 @@ function LoginPageContent() {
           : undefined
       }
       onTokenObtained={setLoggedInCookie}
+      secondarySignIn={
+        oidcProviderName && !platform && cliCallbackRaw === null && !searchParams.has("cli_state")
+          ? <OIDCSignInButton provider={oidcProviderName} next={nextUrl} />
+          : undefined
+      }
       extra={
         <span className="text-caption text-muted-foreground">
           {t(($) => $.web.prefer_desktop)}{" "}

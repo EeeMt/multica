@@ -49,6 +49,7 @@ export interface AuthState {
   sendCode: (email: string) => Promise<void>;
   verifyCode: (email: string, code: string) => Promise<User>;
   loginWithGoogle: (code: string, redirectUri: string) => Promise<User>;
+  loginWithOIDC: (code: string, state: string) => Promise<{ user: User; next?: string }>;
   loginWithToken: (token: string) => Promise<User>;
   logout: () => void;
   sessionExpired: (reason?: SessionEndReason) => void;
@@ -59,6 +60,13 @@ export interface AuthState {
 export function createAuthStore(options: AuthStoreOptions) {
   const { api, storage, onLogin, onLogout, onSessionExpired, cookieAuth } =
     options;
+
+  function finishLogin(set: (state: Partial<AuthState>) => void, user: User) {
+    onLogin?.();
+    identifyAnalytics(user.id, { email: user.email, name: user.name });
+    set({ user, isLoading: false, status: "authenticated", expired: false, accessNotAllowed: false });
+    return user;
+  }
 
   return create<AuthState>((set, get) => ({
     user: null,
@@ -87,10 +95,7 @@ export function createAuthStore(options: AuthStoreOptions) {
         storage.setItem("multica_token", token);
         api.setToken(token);
       }
-      onLogin?.();
-      identifyAnalytics(user.id, { email: user.email, name: user.name });
-      set({ user, isLoading: false, status: "authenticated", expired: false, accessNotAllowed: false });
-      return user;
+      return finishLogin(set, user);
     },
 
     loginWithGoogle: async (code: string, redirectUri: string) => {
@@ -99,20 +104,21 @@ export function createAuthStore(options: AuthStoreOptions) {
         storage.setItem("multica_token", token);
         api.setToken(token);
       }
-      onLogin?.();
-      identifyAnalytics(user.id, { email: user.email, name: user.name });
-      set({ user, isLoading: false, status: "authenticated", expired: false, accessNotAllowed: false });
-      return user;
+      return finishLogin(set, user);
+    },
+
+    loginWithOIDC: async (code, state) => {
+      if (!cookieAuth) throw new Error("OIDC login requires cookie authentication");
+      const response = await api.completeOIDC(code, state);
+      finishLogin(set, response.user);
+      return response;
     },
 
     loginWithToken: async (token: string) => {
       storage.setItem("multica_token", token);
       api.setToken(token);
       const user = await api.getMe();
-      onLogin?.();
-      identifyAnalytics(user.id, { email: user.email, name: user.name });
-      set({ user, isLoading: false, status: "authenticated", expired: false, accessNotAllowed: false });
-      return user;
+      return finishLogin(set, user);
     },
 
     logout: () => {

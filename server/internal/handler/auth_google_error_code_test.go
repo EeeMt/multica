@@ -243,7 +243,7 @@ func TestGoogleLoginActionableErrorMapping(t *testing.T) {
 			}
 			req := httptest.NewRequest(http.MethodGet, "/auth/google", nil)
 			testutil.Call(t, func(w http.ResponseWriter, _ *http.Request) {
-				if !writeGoogleLoginActionableError(w, tt.err) {
+				if !writeLoginActionableError(w, tt.err) {
 					t.Fatalf("actionable error was not handled: %v", tt.err)
 				}
 			}, req).Want(http.StatusForbidden).JSON(&got)

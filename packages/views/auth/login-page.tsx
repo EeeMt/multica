@@ -72,6 +72,8 @@ interface LoginPageProps {
    *  app?" prompt; desktop omits it (a download prompt inside the app
    *  would be absurd). */
   extra?: ReactNode;
+  /** Additional sign-in method shown alongside email and Google. */
+  secondarySignIn?: ReactNode;
 }
 
 // Component
@@ -84,6 +86,7 @@ export function LoginPage({
   onTokenObtained,
   onGoogleLogin,
   extra,
+  secondarySignIn,
 }: LoginPageProps) {
   const { t } = useT("auth");
   const qc = useQueryClient();
@@ -466,6 +469,7 @@ export function LoginPage({
               {t(($) => $.signin.google)}
             </Button>
           )}
+          {secondarySignIn}
           {extra && <div className="w-full pt-1 text-center">{extra}</div>}
         </CardFooter>
       </Card>

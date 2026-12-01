@@ -248,13 +248,26 @@ func verifyCSRFToken(presented string, sign func(nonce []byte) []byte) bool {
 // SetAuthCookies sets the HttpOnly auth cookie and both readable CSRF cookies
 // on the response.
 func SetAuthCookies(w http.ResponseWriter, token string) error {
+	cookies, err := AuthCookies(token)
+	if err != nil {
+		return err
+	}
+	for _, cookie := range cookies {
+		http.SetCookie(w, cookie)
+	}
+	return nil
+}
+
+// AuthCookies prepares the complete cookie session before it is published.
+func AuthCookies(token string) ([]*http.Cookie, error) {
+	var cookies []*http.Cookie
 	secure := isSecureCookie()
 	domain := cookieDomain()
 	ttl := AuthTokenTTL()
 	now := time.Now()
 
 	readable := func(name, value string) {
-		http.SetCookie(w, &http.Cookie{
+		cookies = append(cookies, &http.Cookie{
 			Name:     name,
 			Value:    value,
 			Path:     "/",
@@ -267,7 +280,7 @@ func SetAuthCookies(w http.ResponseWriter, token string) error {
 		})
 	}
 
-	http.SetCookie(w, &http.Cookie{
+	cookies = append(cookies, &http.Cookie{
 		Name:     AuthCookieName,
 		Value:    token,
 		Path:     "/",
@@ -283,7 +296,7 @@ func SetAuthCookies(w http.ResponseWriter, token string) error {
 		return tokenCSRFSignature(token, nonce)
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	readable(CSRFCookieName, tokenBound)
 
@@ -295,12 +308,12 @@ func SetAuthCookies(w http.ResponseWriter, token string) error {
 			return sessionCSRFSignature(sid, nonce)
 		})
 		if err != nil {
-			return err
+			return nil, err
 		}
 		readable(SessionCSRFCookieName, sessionBound)
 	}
 
-	return nil
+	return cookies, nil
 }
 
 // ClearAuthCookies removes the auth cookie and both CSRF cookies.

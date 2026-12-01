@@ -42,9 +42,9 @@ var ErrSignupProhibited = SignupError{Message: "user registration is disabled on
 var ErrEmailNotAllowed = SignupError{Message: "email address or domain not allowed on this instance"}
 
 const (
-	googleLoginCodeAccountDisabled     = "account_disabled"
-	googleLoginCodeSignupProhibited    = "signup_prohibited"
-	googleLoginCodeEmailNotAllowed     = "email_not_allowed"
+	loginCodeAccountDisabled           = "account_disabled"
+	loginCodeSignupProhibited          = "signup_prohibited"
+	loginCodeEmailNotAllowed           = "email_not_allowed"
 	googleLoginCodeAccountWithoutEmail = "google_account_no_email"
 	googleLoginCodeInvalidOAuthCode    = "oauth_code_invalid"
 )
@@ -237,7 +237,11 @@ func (h *Handler) issueJWT(user db.User) (string, error) {
 // none exists. isNew reports whether this call created the user — the signup
 // event fires on that edge, covering both the verification-code and Google
 // OAuth entry points.
-func (h *Handler) findOrCreateUser(ctx context.Context, email string) (user db.User, isNew bool, err error) {
+func (h *Handler) findOrCreateUser(ctx context.Context, email string) (db.User, bool, error) {
+	return h.findOrCreateUserWithQueries(ctx, h.Queries, email)
+}
+
+func (h *Handler) findOrCreateUserWithQueries(ctx context.Context, queries *db.Queries, email string) (user db.User, isNew bool, err error) {
 	if auth.IsTemporarilyDisabledUserEmail(email) {
 		return db.User{}, false, auth.ErrTemporarilyDisabledUser
 	}
@@ -245,7 +249,7 @@ func (h *Handler) findOrCreateUser(ctx context.Context, email string) (user db.U
 		return db.User{}, false, ErrEmailNotAllowed
 	}
 
-	user, err = h.Queries.GetUserByEmail(ctx, email)
+	user, err = queries.GetUserByEmail(ctx, email)
 	isNew = isNotFound(err)
 	if err != nil && !isNew {
 		return db.User{}, false, err
@@ -254,7 +258,7 @@ func (h *Handler) findOrCreateUser(ctx context.Context, email string) (user db.U
 		return db.User{}, false, auth.ErrTemporarilyDisabledUser
 	}
 
-	if err := h.checkSignupAllowed(ctx, email, isNew); err != nil {
+	if err := h.checkSignupAllowedWithQueries(ctx, queries, email, isNew); err != nil {
 		return db.User{}, false, err
 	}
 
@@ -266,7 +270,7 @@ func (h *Handler) findOrCreateUser(ctx context.Context, email string) (user db.U
 	if at := strings.Index(email, "@"); at > 0 {
 		name = email[:at]
 	}
-	created, err := h.Queries.CreateUser(ctx, db.CreateUserParams{
+	created, err := queries.CreateUser(ctx, db.CreateUserParams{
 		Name:  name,
 		Email: email,
 	})
@@ -306,6 +310,10 @@ func signupSourceFromRequest(r *http.Request) string {
 }
 
 func (h *Handler) checkSignupAllowed(ctx context.Context, email string, isNewUser bool) error {
+	return h.checkSignupAllowedWithQueries(ctx, h.Queries, email, isNewUser)
+}
+
+func (h *Handler) checkSignupAllowedWithQueries(ctx context.Context, queries *db.Queries, email string, isNewUser bool) error {
 	if !isNewUser {
 		return nil // existing users always allowed to log in
 	}
@@ -334,7 +342,7 @@ func (h *Handler) checkSignupAllowed(ctx context.Context, email string, isNewUse
 	// 4. A live invitation is an implicit per-email signup allowance. This
 	// also permits invited emails outside configured allowlists, regardless
 	// of ALLOW_SIGNUP. Recheck at account creation in findOrCreateUser.
-	invited, err := h.Queries.HasPendingInvitationForEmail(ctx, email)
+	invited, err := queries.HasPendingInvitationForEmail(ctx, email)
 	if err != nil {
 		return fmt.Errorf("check pending invitation for signup: %w", err)
 	}
@@ -650,14 +658,14 @@ type googleUserInfo struct {
 	Picture string `json:"picture"`
 }
 
-func writeGoogleLoginActionableError(w http.ResponseWriter, err error) bool {
+func writeLoginActionableError(w http.ResponseWriter, err error) bool {
 	switch {
 	case errors.Is(err, auth.ErrTemporarilyDisabledUser):
-		writeErrorCode(w, http.StatusForbidden, googleLoginCodeAccountDisabled, auth.TemporarilyDisabledUserError)
+		writeErrorCode(w, http.StatusForbidden, loginCodeAccountDisabled, auth.TemporarilyDisabledUserError)
 	case errors.Is(err, ErrSignupProhibited):
-		writeErrorCode(w, http.StatusForbidden, googleLoginCodeSignupProhibited, ErrSignupProhibited.Error())
+		writeErrorCode(w, http.StatusForbidden, loginCodeSignupProhibited, ErrSignupProhibited.Error())
 	case errors.Is(err, ErrEmailNotAllowed):
-		writeErrorCode(w, http.StatusForbidden, googleLoginCodeEmailNotAllowed, ErrEmailNotAllowed.Error())
+		writeErrorCode(w, http.StatusForbidden, loginCodeEmailNotAllowed, ErrEmailNotAllowed.Error())
 	default:
 		var signupErr SignupError
 		if !errors.As(err, &signupErr) {
@@ -805,13 +813,13 @@ func (h *Handler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if auth.IsTemporarilyDisabledUserEmail(email) {
-		writeErrorCode(w, http.StatusForbidden, googleLoginCodeAccountDisabled, auth.TemporarilyDisabledUserError)
+		writeErrorCode(w, http.StatusForbidden, loginCodeAccountDisabled, auth.TemporarilyDisabledUserError)
 		return
 	}
 
 	user, isNew, err := h.findOrCreateUser(r.Context(), email)
 	if err != nil {
-		if writeGoogleLoginActionableError(w, err) {
+		if writeLoginActionableError(w, err) {
 			return
 		}
 		slog.Warn("login user lookup or creation failed", append(logger.RequestAttrs(r), "error", err, "email", email)...)
@@ -852,7 +860,7 @@ func (h *Handler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 
 	tokenString, err := h.issueJWT(user)
 	if err != nil {
-		if writeGoogleLoginActionableError(w, err) {
+		if writeLoginActionableError(w, err) {
 			return
 		}
 		slog.Warn("google login failed", append(logger.RequestAttrs(r), "error", err, "email", email)...)

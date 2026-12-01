@@ -35,6 +35,7 @@ vi.mock("@multica/core/paths", async () => {
 
 const replace = vi.fn();
 const push = vi.fn();
+let search = "";
 
 function wrapper({ children }: { children: ReactNode }) {
   const adapter: NavigationAdapter = {
@@ -42,7 +43,7 @@ function wrapper({ children }: { children: ReactNode }) {
     replace,
     back: vi.fn(),
     pathname: "/acme/issues/x",
-    searchParams: new URLSearchParams(),
+    searchParams: new URLSearchParams(search),
     hash: "",
     getShareableUrl: (p: string) => `https://app.multica.com${p}`,
   };
@@ -52,6 +53,7 @@ function wrapper({ children }: { children: ReactNode }) {
 describe("useCanonicalIssueUrl", () => {
   beforeEach(() => {
     replace.mockClear();
+    search = "";
     push.mockClear();
   });
 
@@ -96,7 +98,8 @@ describe("useCanonicalIssueUrl", () => {
     expect(replace).toHaveBeenCalledWith("/acme/issues/TRS-134");
   });
 
-  it("preserves a source-comment deep link while canonicalizing a UUID", () => {
+  it("preserves search and the comment anchor while canonicalizing a UUID", () => {
+    search = "source=link&view=details";
     renderHook(
       () => useCanonicalIssueUrl(
         "cb240efb-154c-42a8-ae92-42b02676feca",
@@ -105,7 +108,7 @@ describe("useCanonicalIssueUrl", () => {
       ),
       { wrapper },
     );
-    expect(replace).toHaveBeenCalledWith("/acme/issues/TRS-134#comment-comment-7");
+    expect(replace).toHaveBeenCalledWith("/acme/issues/TRS-134?source=link&view=details#comment-comment-7");
   });
 
   it("keeps a deliverable link's tail while canonicalizing a UUID", () => {

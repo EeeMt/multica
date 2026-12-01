@@ -270,16 +270,20 @@ describe("AuthInitializer recovery", () => {
     });
   });
 
-  it("publishes the API origin used by persisted attachment links", async () => {
+  it("publishes public settings for attachment URLs and OIDC sign-in", async () => {
     const api = makeApi({
       getConfig: vi.fn().mockResolvedValue({
         attachment_public_url: "https://api.example.test",
+        oidc_provider_name: "Authentik",
       }),
     });
     renderInitializer({ api });
 
     await waitFor(() => {
-      expect(configStore.getState().attachmentPublicUrl).toBe("https://api.example.test");
+      expect(configStore.getState()).toMatchObject({
+        attachmentPublicUrl: "https://api.example.test",
+        oidcProviderName: "Authentik",
+      });
     });
   });
 

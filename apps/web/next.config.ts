@@ -62,6 +62,15 @@ const nextConfig: NextConfig = {
       { pathname: "/usecases/**", search: "" },
     ],
   },
+  async headers() {
+    return [{
+      source: "/auth/callback/oidc",
+      headers: [
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "Cache-Control", value: "no-store" },
+      ],
+    }];
+  },
   async rewrites() {
     return {
       // Run before file-system routes so /docs isn't shadowed by the

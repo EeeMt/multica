@@ -127,6 +127,26 @@ GOOGLE_REDIRECT_URI=https://multica.example.com/auth/callback
 
 Google Console 与 `GOOGLE_REDIRECT_URI` 中的地址必须完全一致，包括协议、端口和结尾斜杠。配置生效后，登录页会出现 Google 登录按钮；前端镜像不需要重新构建。
 
+## 使用 OIDC 登录 Web [#web-oidc]
+
+Docker Compose 支持为普通 Web 登录配置一个 OpenID Connect 提供方。登录尝试存放在后端进程内存中，请保持单个 backend 实例。邮箱验证码和 Google 登录按各自的配置继续可用。
+
+在 [Authentik](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/) 中创建机密 OAuth2/OpenID 提供方，并关联到 Multica 应用。选择有公开 JWKS 的非对称签名密钥，例如 RS256。使用发现文档中的应用级 issuer，并保留末尾斜杠。在提供方中注册公开 `FRONTEND_ORIGIN` 下的精确 HTTPS 回调地址。本地测试可使用回环 HTTP。
+
+首次绑定或注册要求提供方返回已验证邮箱和布尔值 `email_verified=true`。Authentik 默认邮箱映射可能返回 false。请使用真实的[邮箱验证流程](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/verify-email-address/)，或使用当前邮箱的可信验证记录。绑定后，提供方邮箱变更时仍会进入同一个 Multica 账号。
+
+在 Compose 的 `.env` 中添加以下配置。沿用部署时的 Compose 参数，运行 `docker compose up -d backend` 重新创建后端。
+
+```dotenv
+OIDC_ISSUER_URL=https://id.example.com/application/o/multica/
+OIDC_CLIENT_ID=your-client-id
+OIDC_CLIENT_SECRET=your-client-secret
+OIDC_REDIRECT_URI=https://multica.example.com/auth/callback/oidc
+OIDC_PROVIDER_NAME=Authentik
+```
+
+登录按钮缺失时，检查四个必填项和回调的 Web origin。登录失败时，检查后端能否访问发现文档、token、JWKS 和 UserInfo 端点，并核对 issuer 与回调地址。首次登录被拒绝时，检查邮箱验证状态、注册资格或未过期的待接受邀请，以及账号是否已有绑定。登录尝试过期后，从登录页重新发起。
+
 ## 注册范围控制
 
 三个变量共同决定新账号能否创建：

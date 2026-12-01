@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect } from "react";
+import { use, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, usePathname } from "next/navigation";
 import { WorkspaceSlugProvider, paths } from "@multica/core/paths";
@@ -12,6 +12,8 @@ import { MulticaIcon } from "@multica/ui/components/common/multica-icon";
 import { useWorkspaceSeen } from "@multica/views/workspace/use-workspace-seen";
 import { workspaceSlugFromPathname } from "@/lib/workspace-slug-from-pathname";
 
+import { currentReturnTo, withReturnTo } from "@/features/auth/return-to";
+
 export default function WorkspaceLayout({
   children,
   params,
@@ -22,6 +24,8 @@ export default function WorkspaceLayout({
   const { workspaceSlug } = use(params);
   const user = useAuthStore((s) => s.user);
   const isAuthLoading = useAuthStore((s) => s.isLoading);
+  const expired = useAuthStore((s) => s.expired);
+  const hadUser = useRef(false);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -30,8 +34,12 @@ export default function WorkspaceLayout({
   // to /login. Without this, the layout renders null and the user sees a
   // blank page stuck on /{slug}/...
   useEffect(() => {
-    if (!isAuthLoading && !user) router.replace(paths.login());
-  }, [isAuthLoading, user, router]);
+    if (user) hadUser.current = true;
+    if (!isAuthLoading && !user && workspaceSlugFromPathname(pathname) === workspaceSlug) {
+      const next = !hadUser.current || expired ? currentReturnTo() : null;
+      router.replace(withReturnTo(paths.login(), next));
+    }
+  }, [isAuthLoading, user, expired, router, pathname, workspaceSlug]);
 
   // Hard onboarding gate. Authenticated user but onboarded_at NULL means
   // they bypassed /onboarding (typed the URL, deeplink, etc.). Redirect
@@ -40,10 +48,10 @@ export default function WorkspaceLayout({
   // /onboarding bounce out to their workspace. Together those two effects
   // make `onboarded_at` the single source of truth for "may access /<slug>/*".
   useEffect(() => {
-    if (user && user.onboarded_at == null) {
-      router.replace(paths.onboarding());
+    if (user && user.onboarded_at == null && workspaceSlugFromPathname(pathname) === workspaceSlug) {
+      router.replace(withReturnTo(paths.onboarding(), currentReturnTo()));
     }
-  }, [user, router]);
+  }, [user, router, pathname, workspaceSlug]);
 
   // Resolve workspace by slug through the shared workspace-list query. A
   // warm auth bootstrap reuses its cache; a cold route fetches it directly.
@@ -83,6 +91,7 @@ export default function WorkspaceLayout({
   );
 
   if (isAuthLoading) return loadingIndicator;
+  if (!user || user.onboarded_at == null) return null;
   // Don't render children until workspace is resolved. useWorkspaceId()
   // throws when the list hasn't populated or the slug is unknown — gating
   // here makes that invariant hold for every descendant.

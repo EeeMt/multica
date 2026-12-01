@@ -224,6 +224,7 @@ type RuntimeRecoveryNotifier interface {
 }
 
 type Handler struct {
+	oidc                   *auth.OIDCProvider
 	InboxReads             *inboxread.Guard
 	InboxTrimmer           *inbox.Trimmer // nil leaves inboxes untrimmed
 	Queries                *db.Queries
@@ -600,6 +601,9 @@ func New(queries *db.Queries, txStarter txStarter, hub *realtime.Hub, bus *event
 	if err != nil {
 		// Malformed key is operator-actionable; the pipeline stays disabled.
 		slog.Warn("github: PR snapshot pipeline disabled (invalid App private key)", "err", err)
+	}
+	if cfg, ok := auth.OIDCConfigFromEnv(); ok {
+		h.oidc = &auth.OIDCProvider{Config: cfg}
 	}
 	h.PRRefresh = ghsnapshot.NewManager(ghClient, queries, txStarter, h.broadcastPRSnapshotApplied)
 	taskSvc.PRSnapshotsEnabled = h.PRRefresh.Enabled()

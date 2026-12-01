@@ -28,7 +28,7 @@ These have sensible defaults and only need to be set when tuning a large or cons
 
 Budget the sum of primary and replica pool limits across every API pod against the PostgreSQL cluster connection ceiling. The replica pool defaults to a five-minute connection lifetime (overridable with the `pool_max_conn_lifetime` URL parameter) so read-only validation is refreshed after promotion. Replica configuration is non-critical: invalid configuration or runtime connection failure makes explicitly opted-in reads fall back to primary, with a short passive circuit preventing every request from paying the connection timeout. Existing read paths remain primary-only until migrated individually. Replica reads have no application-enforced staleness bound; monitor replication lag in the database layer and keep consistency-sensitive reads on primary.
 
-### Email (Required for Authentication)
+### Email (Required for email sign-in)
 
 Multica supports two email backends. `SMTP_HOST` takes priority when set; otherwise `RESEND_API_KEY` is used. With neither configured, verification codes are printed to the server log — copy them from there to log in.
 
@@ -66,6 +66,26 @@ STARTTLS is used automatically when advertised by the server. Port 465 (SMTPS / 
 | `GOOGLE_REDIRECT_URI` | OAuth callback URL (e.g. `https://app.example.com/auth/callback`) |
 
 Changes take effect after restarting the backend / compose stack. The web UI reads `GOOGLE_CLIENT_ID` from `/api/config` at runtime, so no web rebuild is needed.
+
+### Web OIDC (Optional)
+
+In Docker Compose, one backend instance can serve one OpenID Connect provider for ordinary Web sign-in. Keep a single backend replica because it holds pending sign-in attempts in memory. Email codes and Google sign-in remain available when configured.
+
+In [Authentik](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/), create a confidential OAuth2/OpenID provider and associate it with a Multica application. Select an asymmetric signing key with public JWKS, such as RS256. Use the application-level issuer from discovery, including its trailing slash. Register the exact HTTPS callback under the public `FRONTEND_ORIGIN`. Loopback HTTP is supported for local testing.
+
+For first-time linking and signup, the provider must return a verified email and a boolean `email_verified=true`. Authentik’s default email mapping may return false. Use a real [email verification process](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/verify-email-address/) or a mapping backed by a trusted verification record for the current address. Existing bindings continue to use the same Multica account when the provider email changes.
+
+Add these settings to the Compose `.env`, then recreate the backend with `docker compose up -d backend`. Use the same Compose file flags as for your deployment.
+
+```dotenv
+OIDC_ISSUER_URL=https://id.example.com/application/o/multica/
+OIDC_CLIENT_ID=your-client-id
+OIDC_CLIENT_SECRET=your-client-secret
+OIDC_REDIRECT_URI=https://multica.example.com/auth/callback/oidc
+OIDC_PROVIDER_NAME=Authentik
+```
+
+If the button is missing, check that all four required settings are present and that the callback matches the public Web origin. If the provider fails to open or complete sign-in, check that discovery, token, JWKS, and UserInfo are reachable from the backend. Confirm the issuer and redirect URI match exactly. For a rejected first login, check verified email, signup eligibility or a pending unexpired invitation, and any existing account binding. An expired attempt can be restarted from the login page.
 
 ### Signup Controls (Optional)
 

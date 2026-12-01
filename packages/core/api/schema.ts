@@ -14,6 +14,7 @@ export interface ParseOptions {
   /** Endpoint identifier used in the warning log so we can grep for which
    *  contract drifted in production telemetry. */
   endpoint: string;
+  redactResponse?: boolean;
 }
 
 /**
@@ -47,8 +48,7 @@ export function parseWithFallback<T>(
     `API response failed schema validation: ${opts.endpoint}`,
     {
       endpoint: opts.endpoint,
-      issues: result.error.issues,
-      received: data,
+      ...(!opts.redactResponse && { issues: result.error.issues, received: data }),
     },
   );
   return fallback;

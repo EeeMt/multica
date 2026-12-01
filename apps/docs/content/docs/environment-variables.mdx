@@ -120,6 +120,18 @@ SMTP takes priority over Resend whenever `SMTP_HOST` is non-empty.
 | `GOOGLE_CLIENT_SECRET` | empty | Google OAuth client secret |
 | `GOOGLE_REDIRECT_URI` | `http://localhost:3000/auth/callback` | Must exactly match the callback URL in the Google Console |
 
+### Web sign-in with OIDC
+
+All settings default to empty. Set the first four to enable OIDC. [Web OIDC setup](/auth-setup#web-oidc)
+
+| Variable | Purpose |
+| --- | --- |
+| `OIDC_ISSUER_URL` | Exact provider issuer from discovery |
+| `OIDC_CLIENT_ID` | Confidential client ID |
+| `OIDC_CLIENT_SECRET` | Confidential client secret, passed only to the backend |
+| `OIDC_REDIRECT_URI` | Exact Web callback at `<FRONTEND_ORIGIN>/auth/callback/oidc` |
+| `OIDC_PROVIDER_NAME` | Display name. Defaults to `OIDC` when empty. |
+
 ### Signup scope
 
 | Variable | Default | Description |
@@ -182,8 +194,8 @@ Use `ATTACHMENT_DOWNLOAD_MODE=proxy` when the endpoint — an internal MinIO, fo
 | `REDIS_URL` | empty | The one connection URL used by all Redis-backed features, including shared rate limiting, realtime events, channel WebSocket leases, and token caches |
 | `REDIS_CLUSTER_MODE` | `false` | Forces the Redis Cluster client, including for a single configuration endpoint; cluster mode requires database 0 and `REALTIME_RELAY_MODE=sharded` |
 | `REDIS_DISABLE_CLIENT_NAME` | `false` | Set `true` when a managed Redis blocks `CLIENT SETNAME` |
-| `RATE_LIMIT_AUTH` | `5` | Per-IP requests per minute to send a verification code or start Google sign-in |
-| `RATE_LIMIT_AUTH_VERIFY` | `20` | Per-IP code verifications per minute |
+| `RATE_LIMIT_AUTH` | `5` | Per-IP requests per minute to send a verification code or start Google or OIDC sign-in |
+| `RATE_LIMIT_AUTH_VERIFY` | `20` | Per-IP requests per minute to verify a code or complete OIDC sign-in |
 | `RATE_LIMIT_INVITATION_ACTOR_10M` | `10` | Workspace invitations each inviter may create per 10-minute sliding window; `0` disables this gate |
 | `RATE_LIMIT_INVITATION_WORKSPACE_24H` | `50` | Workspace invitations all admins may create per workspace per 24-hour sliding window; `0` disables this gate |
 | `RATE_LIMIT_INVITATION_RECIPIENT_24H` | `6` | Invitations one normalized recipient email may receive across workspaces per 24-hour sliding window; `0` disables this gate |

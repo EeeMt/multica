@@ -6,7 +6,7 @@ description: Configure email verification codes, Google sign-in, signup scope, a
 import { Callout } from "fumadocs-ui/components/callout";
 import { Step, Steps } from "fumadocs-ui/components/steps";
 
-Multica signs users in with email verification codes by default; Google OAuth can be added on top. Signup restrictions only decide whether new accounts can be created — existing users can keep signing in unless you also configure an instance-wide access allowlist with `ACCESS_ALLOWED_EMAILS`.
+Multica signs users in with email verification codes by default; Google OAuth and Web OIDC can be added on top. Signup restrictions only decide whether new accounts can be created — existing users can keep signing in unless you also configure an instance-wide access allowlist with `ACCESS_ALLOWED_EMAILS`.
 
 ## Email verification codes
 
@@ -126,6 +126,26 @@ Restart the API service.
 </Steps>
 
 The URLs in the Google Console and in `GOOGLE_REDIRECT_URI` must match exactly, including protocol, port, and trailing slash. Once configured, the sign-in page shows a Google sign-in button; the frontend image needs no rebuild.
+
+## Web sign-in with OIDC [#web-oidc]
+
+In Docker Compose, one backend instance can serve one OpenID Connect provider for ordinary Web sign-in. Keep a single backend replica because it holds pending sign-in attempts in memory. Email codes and Google sign-in remain available when configured.
+
+In [Authentik](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/), create a confidential OAuth2/OpenID provider and associate it with a Multica application. Select an asymmetric signing key with public JWKS, such as RS256. Use the application-level issuer from discovery, including its trailing slash. Register the exact HTTPS callback under the public `FRONTEND_ORIGIN`. Loopback HTTP is supported for local testing.
+
+For first-time linking and signup, the provider must return a verified email and a boolean `email_verified=true`. Authentik’s default email mapping may return false. Use a real [email verification process](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/verify-email-address/) or a mapping backed by a trusted verification record for the current address. Existing bindings continue to use the same Multica account when the provider email changes.
+
+Add these settings to the Compose `.env`, then recreate the backend with `docker compose up -d backend`. Use the same Compose file flags as for your deployment.
+
+```dotenv
+OIDC_ISSUER_URL=https://id.example.com/application/o/multica/
+OIDC_CLIENT_ID=your-client-id
+OIDC_CLIENT_SECRET=your-client-secret
+OIDC_REDIRECT_URI=https://multica.example.com/auth/callback/oidc
+OIDC_PROVIDER_NAME=Authentik
+```
+
+If the button is missing, check that all four required settings are present and that the callback matches the public Web origin. If the provider fails to open or complete sign-in, check that discovery, token, JWKS, and UserInfo are reachable from the backend. Confirm the issuer and redirect URI match exactly. For a rejected first login, check verified email, signup eligibility or a pending unexpired invitation, and any existing account binding. An expired attempt can be restarted from the login page.
 
 ## Signup restrictions
 

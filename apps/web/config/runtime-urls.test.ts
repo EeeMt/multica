@@ -272,7 +272,11 @@ describe("runtimeRewriteDestination", () => {
   });
 
   it("does not rewrite frontend auth callback pages", () => {
-    expect(runtimeRewriteDestination("/auth/callback", {})).toBeUndefined();
+    const env = { REMOTE_API_URL: "http://backend:8080" };
+    expect(runtimeRewriteDestination("/auth/callback", env)).toBeUndefined();
+    expect(runtimeRewriteDestination("/auth/callback/oidc", env)).toBeUndefined();
+    expect(runtimeRewriteDestination("/auth/oidc/start", env)).toBe("http://backend:8080/auth/oidc/start");
+    expect(runtimeRewriteDestination("/auth/oidc/complete", env)).toBe("http://backend:8080/auth/oidc/complete");
     expect(
       runtimeRewriteDestination("/auth/hg-sso/callback", {}),
     ).toBeUndefined();

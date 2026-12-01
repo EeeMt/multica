@@ -6,7 +6,7 @@ description: Configurez les codes de vérification par e-mail, la connexion avec
 import { Callout } from "fumadocs-ui/components/callout";
 import { Step, Steps } from "fumadocs-ui/components/steps";
 
-Par défaut, Multica connecte les utilisateurs au moyen de codes de vérification envoyés par e-mail ; Google OAuth peut être ajouté en complément. Les restrictions d'inscription décident uniquement si de nouveaux comptes peuvent être créés — les utilisateurs existants peuvent toujours se reconnecter, sauf si vous configurez aussi une liste d'autorisation d'accès à l'échelle de l'instance avec `ACCESS_ALLOWED_EMAILS`.
+Par défaut, Multica connecte les utilisateurs au moyen de codes de vérification envoyés par e-mail ; Google OAuth et OIDC sur le Web peuvent être ajoutés en complément. Les restrictions d'inscription décident uniquement si de nouveaux comptes peuvent être créés — les utilisateurs existants peuvent toujours se reconnecter, sauf si vous configurez aussi une liste d'autorisation d'accès à l'échelle de l'instance avec `ACCESS_ALLOWED_EMAILS`.
 
 ## Codes de vérification par e-mail
 
@@ -126,6 +126,26 @@ Redémarrez le service API.
 </Steps>
 
 Les URL indiquées dans la Google Console et dans `GOOGLE_REDIRECT_URI` doivent correspondre exactement, y compris le protocole, le port et la barre oblique finale. Une fois la configuration terminée, la page de connexion affiche un bouton **Continuer avec Google** ; l'image du frontend n'a pas besoin d'être reconstruite.
+
+## Connexion Web avec OIDC [#web-oidc]
+
+Dans Docker Compose, utilisez une seule instance du backend et un seul fournisseur OpenID Connect pour la connexion Web. Le backend conserve les tentatives en mémoire. Les codes par e-mail et la connexion Google restent disponibles selon la configuration.
+
+Dans [Authentik](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/), créez un fournisseur OAuth2/OpenID confidentiel et associez-le à une application Multica. Sélectionnez une clé de signature asymétrique publiée dans le JWKS, par exemple RS256. Copiez exactement l’émetteur de l’application indiqué par la découverte, barre oblique finale comprise. Enregistrez l’URL de rappel HTTPS exacte sous le `FRONTEND_ORIGIN` public. HTTP est accepté sur l’interface de bouclage pour les tests.
+
+Le premier rattachement ou la première inscription exige une adresse vérifiée et le booléen `email_verified=true`. Le mappage Authentik par défaut peut renvoyer false. Utilisez une [vérification réelle](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/verify-email-address/) ou une preuve fiable de vérification de l’adresse actuelle. Si l’adresse change, une identité déjà rattachée conserve son compte Multica.
+
+Ajoutez ces paramètres au fichier `.env` de Compose, puis recréez le backend avec `docker compose up -d backend` en utilisant les options Compose habituelles.
+
+```dotenv
+OIDC_ISSUER_URL=https://id.example.com/application/o/multica/
+OIDC_CLIENT_ID=your-client-id
+OIDC_CLIENT_SECRET=your-client-secret
+OIDC_REDIRECT_URI=https://multica.example.com/auth/callback/oidc
+OIDC_PROVIDER_NAME=Authentik
+```
+
+Si le bouton manque, vérifiez les quatre paramètres requis et l’origine de l’URL de rappel. En cas d’échec, vérifiez l’accès du backend à la découverte, au point de terminaison de jetons, au JWKS et à UserInfo. Vérifiez l’émetteur et l’URL de rappel exacte. Pour un premier accès refusé, vérifiez l’adresse, l’autorisation d’inscription ou une invitation en cours de validité et le rattachement existant éventuel. Relancez toute tentative expirée depuis la page de connexion.
 
 ## Restrictions d'inscription
 

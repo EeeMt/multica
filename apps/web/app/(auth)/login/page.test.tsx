@@ -97,12 +97,40 @@ describe("LoginPage", () => {
       configStatus: "ready",
       allowPrivateCliCallback: false,
       googleClientId: "",
+      oidcProviderName: "",
     });
     searchParamsState.params = new URLSearchParams();
     authStateRef.state.user = null;
     authStateRef.state.isLoading = false;
     mockListWorkspaces.mockResolvedValue([]);
     mockListMyInvitations.mockResolvedValue([]);
+  });
+
+  it("offers configured OIDC alongside Google and email", () => {
+    configStore.getState().setAuthConfig({
+      allowSignup: true,
+      googleClientId: "google-id",
+      oidcProviderName: "Authentik",
+    });
+    render(<LoginPage />, { wrapper: createWrapper() });
+    expect(screen.getByRole("button", { name: "Continue with Authentik" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+    expect(screen.getByLabelText("Email")).toBeVisible();
+  });
+
+  it.each(["platform=desktop", "platform=mobile", "cli_callback=http%3A%2F%2F127.0.0.1%3A4000%2Fcallback"])(
+    "hides OIDC on handoff pages (%s)",
+    (query) => {
+      configStore.getState().setAuthConfig({ allowSignup: true, oidcProviderName: "Authentik" });
+      searchParamsState.params = new URLSearchParams(query);
+      render(<LoginPage />, { wrapper: createWrapper() });
+      expect(screen.queryByRole("button", { name: "Continue with Authentik" })).not.toBeInTheDocument();
+    },
+  );
+
+  it("hides OIDC without configuration", () => {
+    render(<LoginPage />, { wrapper: createWrapper() });
+    expect(screen.queryByRole("button", { name: "Continue with OIDC" })).not.toBeInTheDocument();
   });
 
   it.each([null, { id: "u1", email: "test@multica.ai" }])(

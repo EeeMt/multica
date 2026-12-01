@@ -401,6 +401,13 @@ describe("CallbackPage", () => {
     expect(mockPush).not.toHaveBeenCalledWith("https://evil.example");
   });
 
+  it("preserves a Google destination containing commas across the state round-trip", async () => {
+    const next = "/acme/issues?q=one,platform:desktop#activity";
+    seedOAuthState({ next });
+    renderCallback();
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith(next));
+  });
+
   it("onboarded user honors a safe next= target (e.g. /invite/{id})", async () => {
     mockLoginWithGoogle.mockResolvedValue(
       makeUser({ onboarded_at: "2026-01-01T00:00:00Z" }),

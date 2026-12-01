@@ -120,6 +120,18 @@ KMS로 래핑된 데이터 키 추가, 키 회전, 롤아웃 및 롤백 절차(`
 | `GOOGLE_CLIENT_SECRET` | 비어 있음 | Google OAuth client secret |
 | `GOOGLE_REDIRECT_URI` | `http://localhost:3000/auth/callback` | Google Console의 callback 주소와 완전히 같아야 함 |
 
+### OIDC로 웹 로그인
+
+기본값은 모두 비어 있습니다. 처음 네 값을 설정하면 OIDC가 활성화됩니다. [OIDC 설정](/auth-setup#web-oidc)
+
+| 변수 | 용도 |
+| --- | --- |
+| `OIDC_ISSUER_URL` | 검색 문서에 명시된 정확한 issuer |
+| `OIDC_CLIENT_ID` | 기밀 클라이언트 ID |
+| `OIDC_CLIENT_SECRET` | 백엔드에만 전달하는 클라이언트 시크릿 |
+| `OIDC_REDIRECT_URI` | 정확한 웹 콜백 `<FRONTEND_ORIGIN>/auth/callback/oidc` |
+| `OIDC_PROVIDER_NAME` | 표시 이름. 비어 있으면 `OIDC`. |
+
 ### 가입 범위
 
 | 변수 | 기본값 | 설명 |
@@ -182,8 +194,8 @@ allowlist의 정확한 판단 순서는 [로그인과 가입](/auth-setup#가입
 | `REDIS_URL` | 비어 있음 | 공유 rate limit, 실시간 이벤트, 채널 WebSocket lease, token cache 등 모든 Redis 기능이 사용하는 유일한 연결 URL |
 | `REDIS_CLUSTER_MODE` | `false` | `true`로 설정하면 `REDIS_URL`이 단일 구성 엔드포인트여도 Redis Cluster 클라이언트를 사용합니다. 클러스터 모드에서는 데이터베이스 0과 `REALTIME_RELAY_MODE=sharded`가 필요합니다 |
 | `REDIS_DISABLE_CLIENT_NAME` | `false` | 관리형 Redis가 `CLIENT SETNAME`을 금지하면 `true`로 설정 |
-| `RATE_LIMIT_AUTH` | `5` | IP당 1분에 인증 코드 전송 또는 Google 로그인 시작 허용 횟수 |
-| `RATE_LIMIT_AUTH_VERIFY` | `20` | IP당 1분에 인증 코드 검증 허용 횟수 |
+| `RATE_LIMIT_AUTH` | `5` | IP당 1분에 인증 코드 전송 또는 Google·OIDC 로그인 시작 허용 횟수 |
+| `RATE_LIMIT_AUTH_VERIFY` | `20` | IP당 1분에 인증 코드 검증 또는 OIDC 로그인 완료 허용 횟수 |
 | `RATE_LIMIT_INVITATION_ACTOR_10M` | `10` | 초대자별 10분 슬라이딩 윈도 내 워크스페이스 초대 생성 횟수. `0`이면 이 제한을 비활성화 |
 | `RATE_LIMIT_INVITATION_WORKSPACE_24H` | `50` | 워크스페이스의 모든 관리자가 24시간 슬라이딩 윈도 내 생성할 수 있는 총 초대 수. `0`이면 이 제한을 비활성화 |
 | `RATE_LIMIT_INVITATION_RECIPIENT_24H` | `6` | 정규화된 동일 수신 이메일이 워크스페이스 전체에서 24시간 슬라이딩 윈도 내 받을 수 있는 초대 수. `0`이면 이 제한을 비활성화 |

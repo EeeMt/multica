@@ -125,6 +125,14 @@ describe("LoginPage", () => {
   // Email step rendering
   // -------------------------------------------------------------------------
 
+  it("renders an injected sign-in option alongside the email form", () => {
+    renderWithI18n(
+      <LoginPage onSuccess={onSuccess} secondarySignIn={<button>Organization sign-in</button>} />,
+    );
+    expect(screen.getByRole("button", { name: "Organization sign-in" })).toBeVisible();
+    expect(screen.getByLabelText("Email")).toBeVisible();
+  });
+
   it("says the session expired when that is why the user is here", () => {
     mockAuthState.expired = true;
     renderWithI18n(<LoginPage onSuccess={onSuccess} />);
